@@ -349,6 +349,10 @@ struct SettingsPageForm: View {
                         Text("小鶴雙拼").tag(InputMode.flypy)
                         Text("漢語拼音").tag(InputMode.pinyin)
                     }
+                    Toggle("組字時按 Shift+Enter 只送出文字", isOn: Binding(
+                        get: { model.shiftEnterCommitOnly },
+                        set: { model.setShiftEnterCommitOnly($0) }
+                    ))
                     // docs/spec/keys-and-composition.md §8.1: a native Picker; the next key follows it.
                     Picker(MenuEntry.Text.punctLayout, selection: Binding(get: { model.punctLayout }, set: { model.setPunctLayout($0) })) {
                         Text(MenuEntry.Text.punctLayoutApple).tag(PunctLayout.apple)

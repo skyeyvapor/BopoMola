@@ -53,6 +53,41 @@ final class ShellTests: XCTestCase {
         XCTAssertEqual(c.client.text, "你好ㄅ你ㄇ")
     }
 
+    func testShiftEnterCommitOnlyConsumesTheKeyWhenTextIsCommitted() throws {
+        let store = MemoryLayoutStore()
+        let shell = makeShell(store: store, english: MemoryEnglishStore(false))
+        let model = SettingsModel(shell: shell)
+        let c = Controller(shell)
+        c.session.activate()
+        XCTAssertFalse(model.shiftEnterCommitOnly)
+
+        model.setShiftEnterCommitOnly(true)
+        XCTAssertTrue(model.shiftEnterCommitOnly)
+        XCTAssertEqual(store.shiftEnterCommitOnly, true)
+        XCTAssertFalse(c.press(Keys.enter, flags: .shift), "an empty composition still passes the key on")
+
+        c.type("su3 ")
+        XCTAssertTrue(c.panel.visible)
+        let candidate = try XCTUnwrap(c.panel.items.first)
+        XCTAssertTrue(c.press(Keys.enter, flags: .shift))
+        XCTAssertEqual(c.client.text, "", "Shift+Enter still chooses a candidate")
+        XCTAssertEqual(c.client.marked, candidate)
+
+        XCTAssertTrue(c.press(Keys.enter, flags: .shift))
+        XCTAssertEqual(c.client.text, candidate)
+        c.type("1")
+        XCTAssertTrue(c.press(76, flags: .shift), "keypad Enter follows the same rule")
+        XCTAssertEqual(c.client.text, candidate + "ㄅ")
+        XCTAssertEqual(c.client.marked, "")
+        XCTAssertFalse(c.press(Keys.enter, flags: .shift))
+
+        model.setShiftEnterCommitOnly(false)
+        c.type("su3")
+        let marked = c.client.marked
+        XCTAssertFalse(c.press(Keys.enter, flags: .shift))
+        XCTAssertEqual(c.client.text, candidate + "ㄅ" + marked)
+    }
+
     func testCandidatesShowThenNumberSelects() throws {
         let c = Controller(makeShell())
         c.session.activate()

@@ -168,6 +168,7 @@ public protocol LayoutStore: AnyObject {
     var layout: String? { get set }
     /// The 標點排列 choice (docs/spec/keys-and-composition.md §8.1): `apple` or `mcbopomofo` (`PunctLayout`); absent or unknown is `apple`.
     var punctLayout: String? { get set }
+    var shiftEnterCommitOnly: Bool? { get set }
 }
 
 /// The in-memory LayoutStore.
@@ -175,6 +176,7 @@ public protocol LayoutStore: AnyObject {
 public final class MemoryLayoutStore: LayoutStore {
     public var layout: String?
     public var punctLayout: String?
+    public var shiftEnterCommitOnly: Bool?
     public init(_ layout: String? = nil, punctLayout: String? = nil) {
         self.layout = layout
         self.punctLayout = punctLayout
@@ -1460,6 +1462,13 @@ public final class Shell {
             if clear { self?.clearLearning() }
             done?()
         }
+    }
+
+    var shiftEnterCommitOnly: Bool { layoutStore.shiftEnterCommitOnly ?? false }
+
+    func setShiftEnterCommitOnly(_ on: Bool) {
+        layoutStore.shiftEnterCommitOnly = on
+        changed()
     }
 
     func changed() { NotificationCenter.default.post(name: Shell.didChangeSettings, object: self) }
@@ -2854,8 +2863,10 @@ public final class Session {
             // the cursor by itself then, so p is unknown (docs/spec/english-mixed.md §9).
             if o.handled || !o.commit.isEmpty { apply(o, seq: predSeq) }
             if shell.predLog.enabled, let n = engine.predCatchUps() { shell.predLog.catchUps(predSeq, n) }
-            if !o.handled { spacingPrev = nil }
-            return o.handled
+            // Keep the core's Shift+Enter commit and selection rules. Only suppress pass-through after it committed text.
+            let handled = o.handled || (key.kind == KeyMap.enter && key.modifiers == 1 && !o.commit.isEmpty && shell.shiftEnterCommitOnly)
+            if !handled { spacingPrev = nil }
+            return handled
         case .failed(let c):
             return fail(c)
         }
