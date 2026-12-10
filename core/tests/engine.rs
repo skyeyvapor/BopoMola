@@ -107,7 +107,7 @@ fn row1_passthrough_keys_leave_no_trace() {
         Key::ch('a', MOD_COMMAND),
         // Option with a key of the main block is rule 1o (`engine_option.rs`); with another modifier, or another key, it is still rule 1.
         Key::ch('s', MOD_OPTION | MOD_COMMAND),
-        Key { kind: KeyKind::Backspace, ch: '\0', modifiers: MOD_OPTION },
+        Key { kind: KeyKind::Backspace, ch: '\0', modifiers: MOD_OPTION | MOD_SHIFT },
         Key::ch('s', MOD_CAPSLOCK),
         Key::ch('a', MOD_CONTROL),
         Key::ch('\\', MOD_CONTROL | MOD_SHIFT),
@@ -127,6 +127,25 @@ fn row1_passthrough_keys_leave_no_trace() {
     for key in [plain('3'), Key::new(KeyKind::Left), Key::new(KeyKind::Enter)] {
         assert!(k(&mut a, key) == k(&mut b, key));
     }
+}
+
+#[test]
+fn option_backspace_removes_a_decoded_word_and_does_not_commit_it() {
+    let mut e = std();
+    let option_backspace = Key { kind: KeyKind::Backspace, ch: '\0', modifiers: MOD_OPTION };
+    assert!(!k(&mut e, option_backspace).handled);
+    typ(&mut e, NIHAO);
+    let before = k(&mut e, Key::ch(',', MOD_SHIFT)).preedit;
+    typ(&mut e, NIHAO);
+    let o = k(&mut e, option_backspace);
+    assert!(o.handled && o.commit.is_empty());
+    assert_eq!(o.preedit, before);
+    assert_eq!(kk(&mut e, KeyKind::Enter).commit, before);
+
+    typ(&mut e, NIHAO);
+    kk(&mut e, KeyKind::Left);
+    assert_eq!(k(&mut e, option_backspace).preedit, "好", "the text to the right of the cursor stays");
+    assert!(k(&mut e, option_backspace).handled, "a composition at the left edge still owns the key");
 }
 
 // ---------- row 2 (s3d: punctuation stays in the composition) ----------

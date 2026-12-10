@@ -7403,6 +7403,9 @@ impl Engine {
                 return self.insert_punct(p);
             }
         }
+        if k.kind == KeyKind::Backspace && m == MOD_OPTION && !self.composition_empty() {
+            return self.delete_previous_word();
+        }
         // 1: pass through, no state change.
         if m & (MOD_OPTION | MOD_COMMAND | MOD_CAPSLOCK) != 0 || (m & MOD_CONTROL != 0 && !ctrl_bs) {
             return self.passthrough(String::new());
@@ -8343,37 +8346,104 @@ impl Engine {
             .collect()
     }
 
+    /// Option+Backspace in Zhuyin composition. Delete up to the cursor when it is inside a decoded word.
+    fn delete_previous_word(&mut self) -> Result<Output, EngineError> {
+        self.cands = None;
+        self.clear_pred();
+        self.up_run = None;
+        self.pred_dirty = true;
+        if !self.run.is_empty() {
+            // Keep the earlier words in an open English/ASCII run, such as the directory in a path.
+            let word_end = self.run.trim_end_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_').len();
+            let start = self.run[..word_end].rfind(|c: char| !c.is_ascii_alphanumeric() && c != '_').map_or(0, |i| i + 1);
+            self.run.truncate(start);
+            self.run_ascii &= !self.run.is_empty();
+            self.run_rev &= !self.run.is_empty();
+            self.revert_point = None;
+            self.run_closed()?;
+        } else if let Some(mut run) = self.drun.take() {
+            self.d_reuse.clear();
+            if run.m < run.buf.len() {
+                run.buf.truncate(run.m);
+                if !run.buf.is_empty() || !run.emitted.is_empty() {
+                    self.drun = Some(run);
+                }
+            } else if !run.emitted.is_empty() {
+                let end = self.cursor;
+                // A long digit run can already have sent its oldest tokens at the composition limit.
+                self.cursor = end.saturating_sub(run.emitted.len());
+                if self.cursor < end {
+                    self.remove_syllables(self.cursor, end)?;
+                }
+            }
+            self.clear_pend();
+        } else if !self.pending().is_empty() {
+            self.clear_pend();
+        } else if self.cursor > 0 {
+            let mut end = self.cursor;
+            while end > 0 && self.syls[end - 1].strip_prefix(PUNCT_PREFIX) == Some(" ") {
+                end -= 1;
+            }
+            let target = end.saturating_sub(1);
+            let start = if end == 0 {
+                0
+            } else if self.lm.is_some() {
+                let mut pos = 0;
+                self.path.iter().find_map(|word| {
+                    let start = pos;
+                    pos += word.syllables;
+                    (start <= target && target < pos).then_some(start)
+                }).unwrap_or(target)
+            } else {
+                self.unigram_spans.iter().find(|&&(start, end)| start <= target && target < end).map_or(target, |&(start, _)| start)
+            };
+            let end = self.cursor;
+            self.cursor = start;
+            self.remove_syllables(start, end)?;
+        }
+        self.handled()
+    }
+
     fn remove_syllable(&mut self, i: usize) -> Result<(), EngineError> {
-        // docs/spec/keys-and-composition.md §6.5: the displayed word that holds syllable `i` (decoded, frozen or user-chosen) keeps its
-        // other syllables as single-character frozen words. A user-chosen word itself is removed below, with its pending learn.
+        self.remove_syllables(i, i + 1)
+    }
+
+    fn remove_syllables(&mut self, start: usize, end: usize) -> Result<(), EngineError> {
+        // Keep the surviving characters when deletion cuts through a displayed word (spec §6.5).
+        let mut survivors = Vec::new();
         if self.path.iter().map(|p| p.syllables).sum::<usize>() == self.syls.len() {
             let mut p = 0;
             for w in &self.path {
                 let q = p + w.syllables;
-                if p <= i && i < q && q - p > 1 {
-                    let mut pieces = self.pieces(p, q, &w.word, Some(i));
-                    pieces.iter_mut().for_each(|f| f.split_off = true);
-                    self.fixed.retain(|f| !(f.frozen && f.start == p && f.end == q));
-                    self.fixed.extend(pieces);
-                    self.fixed.sort_by_key(|f| f.start);
-                    break;
+                if p < end && start < q && (p < start || end < q) {
+                    survivors.extend(self.pieces(p, q, &w.word, None).into_iter().filter(|f| f.start < start || end <= f.start));
                 }
                 p = q;
             }
         }
-        self.syls.remove(i);
+        survivors.iter_mut().for_each(|f| f.split_off = true);
+        self.syls.drain(start..end);
+        let removed = end - start;
         self.fixed.retain_mut(|f| {
-            if f.end <= i {
+            if f.end <= start {
                 true
-            } else if f.start > i {
-                f.start -= 1;
-                f.end -= 1;
-                f.key = None; // the user changed the text before it (docs/spec/learning.md §4.3)
+            } else if f.start >= end {
+                f.start -= removed;
+                f.end -= removed;
+                f.key = None; // The text before this word changed; learn using the context at commit.
                 true
             } else {
                 false
             }
         });
+        for mut f in survivors {
+            if f.start >= end {
+                f.start -= removed;
+                f.end -= removed;
+            }
+            self.fixed.push(f);
+        }
+        self.fixed.sort_by_key(|f| f.start);
         self.refresh()
     }
 

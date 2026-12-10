@@ -88,6 +88,22 @@ final class ShellTests: XCTestCase {
         XCTAssertEqual(c.client.text, candidate + "ㄅ" + marked)
     }
 
+    func testOptionDeleteUpdatesMarkedTextAndDoesNotRestoreTheDeletedWord() {
+        let c = Controller(makeShell(english: MemoryEnglishStore(false)))
+        c.session.activate()
+        let delete: UInt16 = 51 // kVK_Delete
+        XCTAssertFalse(c.press(delete, flags: .option))
+
+        c.type("su3cl3")
+        XCTAssertEqual(c.client.marked, "你好")
+        XCTAssertTrue(c.press(delete, flags: .option))
+        XCTAssertEqual(c.client.marked, "")
+        XCTAssertEqual(c.client.text, "")
+        c.press(Keys.space)
+        XCTAssertEqual(c.client.marked, "")
+        XCTAssertEqual(c.client.text, "")
+    }
+
     func testCandidatesShowThenNumberSelects() throws {
         let c = Controller(makeShell())
         c.session.activate()

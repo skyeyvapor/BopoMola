@@ -261,7 +261,9 @@ fn other_option_combinations_are_passed_on() {
         }
     }
     for kind in [KeyKind::Left, KeyKind::Right, KeyKind::Up, KeyKind::Down, KeyKind::Backspace, KeyKind::Delete, KeyKind::Space, KeyKind::Enter, KeyKind::Tab] {
-        keys.push(with(kind, MOD_OPTION));
+        if kind != KeyKind::Backspace {
+            keys.push(with(kind, MOD_OPTION));
+        }
         keys.push(with(kind, MOD_OPTION | MOD_SHIFT));
     }
     for pre in ["", "s u 3", "s u"] {
