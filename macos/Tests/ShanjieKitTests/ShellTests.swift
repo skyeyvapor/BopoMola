@@ -956,6 +956,29 @@ final class ShellTests: XCTestCase {
         XCTAssertEqual(ok(third), "ㄜ", "and the stored false")
     }
 
+    func testEnglishSpaceAfterRunAppliesImmediatelyAndSurvivesRebuild() {
+        let store = MemoryEnglishStore(true)
+        let shell = makeShell(english: store)
+        let model = SettingsModel(shell: shell)
+        let c = Controller(shell)
+        c.session.activate()
+        XCTAssertFalse(model.englishSpaceAfterRun)
+        c.type("w", flags: .shift)
+        c.type("in")
+        model.setEnglishSpaceAfterRun(true)
+        XCTAssertEqual(store.englishSpaceAfterRun, true)
+        c.press(Keys.space)
+        XCTAssertEqual(c.client.marked, "Win ")
+        c.press(Keys.enter)
+
+        c.session.perform(.layout(.eten))
+        c.session.perform(.layout(.standard))
+        c.type("w", flags: .shift)
+        c.type("in")
+        c.press(Keys.space)
+        XCTAssertEqual(c.client.marked, "Win ")
+    }
+
     /// docs/spec/english-mixed.md §11 / 5.3 with zhen-revert's default: the key-order choice defaults to true (a store with no value; a saved false
     /// stays false), is stored, takes effect (`l s` is the English `ls` with it and the syllable ㄋㄠ without), and is sent again to every
     /// engine a rebuild makes.

@@ -1493,6 +1493,7 @@ pub struct Engine {
     /// column order and a tone key that makes a syllable the lexicon lacks: `set_english_key_order`). Both default on. The
     /// out-of-order trigger (b) fires only while `english_key_order` is on and `english_reversal_guard` is off.
     english_overwrite: bool,
+    english_space_after_run: bool,
     english_key_order: bool,
     /// docs/spec/english-mixed.md §1.1, §3.2: while on (default), a key in a column before a filled one is never English (trigger (b) does not fire,
     /// whatever `english_key_order` says): `set_english_reversal_guard`.
@@ -2343,6 +2344,7 @@ impl Engine {
             shadow_key: [None; 3],
             typed: String::new(),
             english_overwrite: true,
+            english_space_after_run: false,
             english_key_order: true,
             english_reversal_guard: true,
             ascii: false,
@@ -3737,6 +3739,13 @@ impl Engine {
         self.handled()
     }
 
+    /// Whether an unmodified Space ending a mixed-input English run also inserts a space unit.
+    pub fn set_english_space_after_run(&mut self, on: bool) -> Result<Output, EngineError> {
+        self.english_space_after_run = on;
+        self.setting_changed();
+        self.handled()
+    }
+
     /// docs/spec/english-mixed.md §11 as docs/spec/english-mixed.md §1.1, §1.2, §3.2 changes it: the key-order switch (default on) covers the keys out of
     /// column order (rule 9) and the tone key that makes a syllable the lexicon lacks (rule 10). Only where `shadow_on`; an English
     /// run is text and stays. Returns the snapshot.
@@ -4475,6 +4484,12 @@ impl Engine {
                 }
                 self.run_closed()?;
                 Ok(self.view(true, commit))
+            }
+            KeyKind::Space if m == 0 && self.english_space_after_run && self.shadow_on() && !self.ascii => {
+                let commit = self.end_run()?;
+                let mut output = self.insert_space_unit()?;
+                output.commit.insert_str(0, &commit);
+                Ok(output)
             }
             KeyKind::Space => {
                 let commit = self.end_run()?;
@@ -7687,8 +7702,7 @@ impl Engine {
         match k.kind {
             // docs/spec/english-mixed.md §5.4 (English mixing on): Space right after an English token or a space unit types a space.
             KeyKind::Space if self.cursor > 0 && self.breaks_with_space(self.cursor - 1) => {
-                self.pred_dirty = true; // docs/spec/english-mixed.md §8: the row behind English reaches the space unit (empty without the table, as before)
-                return self.insert_token(format!("{PUNCT_PREFIX} "), Some(" ".to_string()), None);
+                return self.insert_space_unit();
             }
             // Key scheme 1, K5: Space types a half-width space unit; only Down opens the window.
             KeyKind::Space if ms => return self.insert_punct(' '),
@@ -8203,6 +8217,11 @@ impl Engine {
             && !self.lex.has_syllable(syl)
             && !self.lex.one_sym_alts(syl).is_empty()
             && !(self.shadow_on() && tone == 0 && self.typed != self.shadow_text())
+    }
+
+    fn insert_space_unit(&mut self) -> Result<Output, EngineError> {
+        self.pred_dirty = true; // The row behind English reaches the space unit (docs/spec/english-mixed.md §8).
+        self.insert_token(format!("{PUNCT_PREFIX} "), Some(" ".to_string()), None)
     }
 
     /// Insert one token (a syllable, or punctuation with its fixed word) at the cursor, shift the

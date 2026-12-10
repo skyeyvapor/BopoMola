@@ -89,6 +89,8 @@ public final class SettingsModel: ObservableObject {
     /// the menu item (false: the toggle is greyed, the setting kept).
     @Published public private(set) var english = false
     @Published public private(set) var englishEnabled = true
+    @Published public private(set) var englishSpaceAfterRun = false
+    public static let englishSpaceAfterRunTitle = "空白鍵結束英文段時插入空格"
     @Published public private(set) var englishRawPreedit = false
     @Published public private(set) var englishRawPreeditEnabled = false
     public static let englishRawPreeditTitle = "未完成音節顯示原始按鍵"
@@ -211,6 +213,7 @@ public final class SettingsModel: ObservableObject {
         spacing = shell.spacingOn
         english = shell.englishOn
         englishEnabled = shell.englishEnabled
+        englishSpaceAfterRun = shell.englishSpaceAfterRunOn
         englishRawPreedit = shell.englishRawPreeditOn
         englishRawPreeditEnabled = shell.englishRawPreeditEnabled
         fuzzyFlags = shell.fuzzyFlags
@@ -289,6 +292,8 @@ public final class SettingsModel: ObservableObject {
     public func setSpacing(_ on: Bool) { shell.setSpacing(on) }
     public func setBrowserFirstSyllable(_ on: Bool) { shell.setBrowserFirstSyllable(on) }
     public func setEnglish(_ on: Bool) { shell.applyEnglish(on) }
+    public func setEnglishSpaceAfterRun(_ on: Bool) { shell.applyEnglishSpaceAfterRun(on) }
+
     public func setEnglishRawPreedit(_ on: Bool) { shell.applyEnglishRawPreedit(on) }
     /// One checkbox of 模糊輸入: `bit` is a bit of the flags (0-3 the pairs, 4 the adjacent-key slips, 5 the one-symbol typos).
     public func setFuzzy(bit: Int, _ on: Bool) {

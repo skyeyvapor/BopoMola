@@ -250,6 +250,7 @@ public final class MemorySpacingStore: SpacingStore {
 public protocol EnglishStore: AnyObject {
     var english: Bool? { get set }
     var englishRawPreedit: Bool? { get set }
+    var englishSpaceAfterRun: Bool? { get set }
     /// The choice under it (docs/spec/english-mixed.md §11): a key typed over the symbol already in its column is English
     /// (`ok`, `rust`, `gta6`). `nil` means never chosen, which is false (docs/spec/english-mixed.md §10.1; true earlier).
     var englishOverwrite: Bool? { get set }
@@ -266,6 +267,7 @@ public protocol EnglishStore: AnyObject {
 public final class MemoryEnglishStore: EnglishStore {
     public var english: Bool?
     public var englishRawPreedit: Bool?
+    public var englishSpaceAfterRun: Bool?
     public var englishOverwrite: Bool?
     public var englishKeyOrder: Bool?
     public var englishReversalGuard: Bool?
@@ -743,6 +745,7 @@ public final class Shell {
     /// switch it ships (the app shows it).
     private(set) var englishOn = false
     private(set) var englishRawPreeditOn = false
+    private(set) var englishSpaceAfterRunOn = false
     /// docs/spec/english-mixed.md §11: whether a key typed over the symbol already in its column is English (default false since
     /// docs/spec/english-mixed.md §10.1: `UserDefaults` key `englishOverwrite`, absent is false); sent to every
     /// engine `build()` makes. Only matters while `englishOn`.
@@ -1279,6 +1282,7 @@ public final class Shell {
         spacingOn = spacingStore.spacing == true
         self.englishStore = englishStore
         englishRawPreeditOn = englishStore.englishRawPreedit ?? false
+        englishSpaceAfterRunOn = englishStore.englishSpaceAfterRun ?? false
         englishOn = englishStore.english ?? true // docs/spec/english-mixed.md §1.1, §11: on unless the person turned it off (a saved value wins)
         englishOverwriteOn = englishStore.englishOverwrite ?? false // docs/spec/english-mixed.md §10.1: was true
         englishKeyOrderOn = englishStore.englishKeyOrder ?? true // zhen-revert: was false; a saved false stays false
@@ -1416,6 +1420,10 @@ public final class Shell {
 
     func applyHalfPunctMask(_ mask: UInt32) {
         if let o = owner { o.applyHalfPunctMask(mask) } else { dropOnFailure(setHalfPunctMask(mask)) }
+    }
+
+    func applyEnglishSpaceAfterRun(_ on: Bool) {
+        if let o = owner { o.applyEnglishSpaceAfterRun(on) } else { dropOnFailure(setEnglishSpaceAfterRun(on)) }
     }
 
     func applyEnglishOverwrite(_ on: Bool) {
@@ -1569,6 +1577,13 @@ public final class Shell {
         fuzzyStore.tone3Sandhi = on
         defer { changed() }
         return engine?.setTone3(on)
+    }
+
+    func setEnglishSpaceAfterRun(_ on: Bool) -> CoreResult? {
+        englishSpaceAfterRunOn = on
+        englishStore.englishSpaceAfterRun = on
+        defer { changed() }
+        return engine?.setEnglishSpaceAfterRun(on)
     }
 
     /// The settings window's 重打同一個位置算英文 choice (docs/spec/english-mixed.md §11): stored, and sent to the engine; the snapshot is for the
@@ -2009,6 +2024,9 @@ public final class Shell {
         }
         if case .failed(let c) = e.setEnglishRawPreedit(englishRawPreeditOn) {
             Log.shell.error("shanjie_engine_set_english_raw_preedit failed, code \(c)")
+        }
+        if case .failed(let c) = e.setEnglishSpaceAfterRun(englishSpaceAfterRunOn) {
+            Log.shell.error("shanjie_engine_set_english_space_after_run failed, code \(c)")
         }
         // And the overwrite choice (docs/spec/english-mixed.md §11), every time for the same reason.
         if case .failed(let c) = e.setEnglishOverwrite(englishOverwriteOn) {
@@ -2590,6 +2608,14 @@ public final class Session {
     /// The menu's 中英混打 switch: the snapshot is shown, if this session owns the composition.
     func applyEnglish(_ on: Bool) {
         switch shell.setEnglish(on) {
+        case .ok(let o)? where shell.owner === self: apply(o)
+        case .failed(let c)?: _ = fail(c)
+        default: break
+        }
+    }
+
+    func applyEnglishSpaceAfterRun(_ on: Bool) {
+        switch shell.setEnglishSpaceAfterRun(on) {
         case .ok(let o)? where shell.owner === self: apply(o)
         case .failed(let c)?: _ = fail(c)
         default: break

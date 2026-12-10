@@ -178,6 +178,7 @@
 | `set_abbreviation` | 0 |
 | `set_candidate_length_cap` | 0 |
 | `set_english` | 0 |
+| `set_english_space_after_run` | 0（中英混打的空白鍵只結束已開啟的英文段） |
 | `set_english_raw_preedit` | 0（未完成音節顯示原始按鍵；不改判定） |
 | `set_english_overwrite` | 1 |
 | `set_english_key_order` | 1 |
