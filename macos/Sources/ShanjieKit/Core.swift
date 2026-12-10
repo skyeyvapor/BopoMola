@@ -364,6 +364,11 @@ final class CoreEngine {
         return Self.take(shanjie_engine_set_half_punct(handle, mask, &out), out)
     }
 
+    func setCommitHalfPunct(_ on: Bool) -> CoreResult {
+        var out: UnsafeMutablePointer<ShanjieOutput>?
+        return Self.take(shanjie_engine_set_commit_half_punct(handle, on ? 1 : 0, &out), out)
+    }
+
     func pick(_ index: UInt32) -> CoreResult {
         var out: UnsafeMutablePointer<ShanjieOutput>?
         return Self.take(shanjie_engine_pick(handle, index, &out), out)

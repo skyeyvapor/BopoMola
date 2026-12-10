@@ -358,6 +358,15 @@ struct SettingsPageForm: View {
                     Toggle(MenuEntry.Text.halfPunct, isOn: Binding(get: { model.halfPunct }, set: { model.setHalfPunct($0) }))
                     Text(MenuEntry.Text.halfPunctNote)
                         .font(.caption).foregroundStyle(.secondary)
+                    if model.layout == .standard || model.layout == .eten {
+                        Toggle(MenuEntry.Text.commitHalfPunct, isOn: Binding(
+                            get: { model.commitHalfPunct },
+                            set: { model.setCommitHalfPunct($0) }
+                        ))
+                        .disabled(!model.halfPunct)
+                        Text(MenuEntry.Text.commitHalfPunctNote)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     DisclosureGroup(MenuEntry.Text.halfPunctCustomize) {
                         VStack(alignment: .leading, spacing: Self.halfPunctGroupSpacing) {
                             ForEach(HalfPunctCatalog.groups) { group in

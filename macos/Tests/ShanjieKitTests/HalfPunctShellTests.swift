@@ -80,7 +80,7 @@ final class HalfPunctShellTests: XCTestCase {
         XCTAssertEqual(MenuEntry.Text.halfPunct, "部分符號使用半形")
         XCTAssertEqual(
             MenuEntry.Text.halfPunctNote,
-            "開啟後，下方勾選的符號鍵一律直接送出半形（中英混打關著也有效）；原本的全形仍可用 Option 組合鍵或按 ↓ 選取。"
+            "勾選的符號鍵使用半形（中英混打關閉時也有效）。可用 Option 組合鍵輸入全形符號。"
         )
         XCTAssertEqual(MenuEntry.Text.halfPunctCustomize, "自訂半形符號")
         XCTAssertEqual(MenuEntry.Text.halfPunctReset, "回復預設勾選")
@@ -144,6 +144,34 @@ final class HalfPunctShellTests: XCTestCase {
         XCTAssertEqual(store.halfPunctMask, CoreEngine.halfPunctDefaultMask)
         XCTAssertEqual(sent(c, "9", flags: .shift), "（")
         XCTAssertEqual(sent(c, "`", flags: .shift), "~")
+    }
+
+    func testCommitHalfPunctAppliesImmediatelyAndPersists() {
+        let store = MemoryHalfPunctStore(halfPunct: true, halfPunctMask: 1 << 25)
+        let shell = makeShell(store)
+        let model = SettingsModel(shell: shell)
+        let c = Controller(shell)
+        c.session.activate()
+
+        XCTAssertFalse(model.commitHalfPunct)
+        c.type("\\")
+        XCTAssertEqual(c.client.marked, "\\")
+        XCTAssertEqual(c.client.text, "")
+        c.press(Keys.esc)
+
+        model.setCommitHalfPunct(true)
+        c.type("\\")
+        XCTAssertEqual(c.client.text, "\\")
+        XCTAssertEqual(c.client.marked, "")
+
+        let restarted = makeShell(store)
+        let restartedModel = SettingsModel(shell: restarted)
+        let restartedController = Controller(restarted)
+        restartedController.session.activate()
+        XCTAssertTrue(restartedModel.commitHalfPunct)
+        restartedController.type("\\")
+        XCTAssertEqual(restartedController.client.text, "\\")
+        XCTAssertEqual(restartedController.client.marked, "")
     }
 
     func testSurvivesLayoutAndPackRebuildsBackgroundInstallAndRestart() {

@@ -148,7 +148,9 @@ public struct MenuEntry: Equatable, Sendable {
         public static let punctLayoutMcbopomofo = "小麥注音"
         /// The 部分符號使用半形 switch and its customize disclosure group of the 鍵盤 section (docs/spec/keys-and-composition.md §8.1).
         public static let halfPunct = "部分符號使用半形"
-        public static let halfPunctNote = "開啟後，下方勾選的符號鍵一律直接送出半形（中英混打關著也有效）；原本的全形仍可用 Option 組合鍵或按 ↓ 選取。"
+        public static let halfPunctNote = "勾選的符號鍵使用半形（中英混打關閉時也有效）。可用 Option 組合鍵輸入全形符號。"
+        public static let commitHalfPunct = "直接送出半形符號"
+        public static let commitHalfPunctNote = "開啟後，按下勾選的符號鍵會連同目前組字一起送出。"
         public static let halfPunctCustomize = "自訂半形符號"
         public static let halfPunctReset = "回復預設勾選"
         public static let halfPunctEtenNote = "倚天排列下 '、= 為注音鍵，維持注音。"

@@ -152,6 +152,10 @@ final class DefaultsFuzzyStore: FuzzyStore {
 /// means false) and `halfPunctMask` (integer, absent means `CoreEngine.halfPunctDefaultMask`) in the same domain.
 @MainActor
 final class DefaultsHalfPunctStore: HalfPunctStore {
+    var commitHalfPunct: Bool? {
+        get { UserDefaults.standard.object(forKey: "commitHalfPunct") as? Bool }
+        set { UserDefaults.standard.set(newValue, forKey: "commitHalfPunct") }
+    }
     var halfPunct: Bool? {
         get { UserDefaults.standard.object(forKey: "halfPunct") as? Bool }
         set { UserDefaults.standard.set(newValue, forKey: "halfPunct") }

@@ -168,6 +168,33 @@ fn mask_zero_matches_baseline_across_punct_layouts_and_guards_ascii_and_rule2m()
 }
 
 #[test]
+fn commit_half_punct_at_cursor_and_keep_other_marks_in_preedit() {
+    let mut e = eng(Layout::Standard);
+    e.set_half_punct(1 << 25).unwrap(); // Plain backslash.
+    e.set_commit_half_punct(true).unwrap();
+
+    let o = k(&mut e, plain('\\'));
+    assert!(o.handled && o.preedit.is_empty() && o.candidates.is_empty());
+    assert_eq!(o.commit, "\\");
+
+    let right = typ(&mut e, "su3").preedit;
+    kk(&mut e, KeyKind::Home);
+    let o = k(&mut e, plain('\\'));
+    assert_eq!(o.commit, format!("\\{right}"));
+    assert!(o.preedit.is_empty());
+
+    let o = k(&mut e, opt('\\', false));
+    assert_eq!(o.preedit, "、");
+    assert!(o.commit.is_empty());
+    kk(&mut e, KeyKind::Esc);
+
+    e.set_commit_half_punct(false).unwrap();
+    let o = k(&mut e, plain('\\'));
+    assert_eq!(o.preedit, "\\");
+    assert!(o.commit.is_empty());
+}
+
+#[test]
 fn all_mask_inserts_all_27_keys_respects_eten_and_yields_to_rule2m() {
     // Standard: all 21 Shift+ keys and 6 plain keys insert half-width without premature commit.
     for s in &SPECS {

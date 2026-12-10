@@ -1351,6 +1351,7 @@ pub struct Engine {
     punct_layout: u8,
     /// Partial half-width punctuation mask (`set_half_punct`): bits 0..=26 (`HALF_PUNCT_ALL_MASK`), default 0 (off).
     half_punct_mask: u32,
+    commit_half_punct: bool,
     /// docs/spec/keys-and-composition.md §4.1.1 rule 16u: the run of Up presses in a composition under key scheme 1, set by each swap. Every key past rule 1 and
     /// 5q that is not Up clears it, and so does the third press (it opens the window); a call that is not a key is caught by `UpRun`'s check.
     up_run: Option<UpRun>,
@@ -2286,6 +2287,7 @@ impl Engine {
             vertical_expand: false,
             punct_layout: 0,
             half_punct_mask: 0,
+            commit_half_punct: false,
             up_run: None,
             abbr: false,
             cand_len_cap: false,
@@ -3514,6 +3516,13 @@ impl Engine {
         self.setting_changed();
         self.half_punct_mask = mask;
         self.handled().map(Some)
+    }
+
+    /// Commit half-width punctuation together with the composition.
+    pub fn set_commit_half_punct(&mut self, on: bool) -> Result<Output, EngineError> {
+        self.setting_changed();
+        self.commit_half_punct = on;
+        self.handled()
     }
 
     /// Whether a non-advancing symbol opens a new unfinished unit (default off, docs/spec/prediction.md §6).
@@ -8236,7 +8245,7 @@ impl Engine {
                 let commit = self.commit_leading()?;
                 return Ok(self.view(true, commit));
             }
-        } else if self.syls.len() >= MAX_SYLLABLES {
+        } else if self.syls.len() >= MAX_SYLLABLES || (from_half_punct && self.commit_half_punct) {
             let commit = self.take_commit();
             return Ok(self.view(true, commit));
         }

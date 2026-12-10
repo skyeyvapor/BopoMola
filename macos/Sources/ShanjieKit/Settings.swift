@@ -155,6 +155,7 @@ public final class SettingsModel: ObservableObject {
     @Published public private(set) var punctLayout = PunctLayout.apple
     /// 部分符號使用半形 (docs/spec/keys-and-composition.md §8.1): switch and 27-bit symbol mask (mask kept when off).
     @Published public private(set) var halfPunct = false
+    @Published public private(set) var commitHalfPunct = false
     @Published public private(set) var halfPunctMask: UInt32 = CoreEngine.halfPunctDefaultMask
     /// The grey "資料更新至 …" line under the 動漫與遊戲詞 toggle (docs/spec/lexicon-and-packs.md §4.5): the same text as the menu's, `nil` for no line.
     public var acgDataLine: String? { shell.acgDataDate.map(MenuEntry.Text.acgDataDate) }
@@ -241,6 +242,7 @@ public final class SettingsModel: ObservableObject {
         shiftSide = shell.shiftSide
         punctLayout = shell.punctLayout
         halfPunct = shell.halfPunctOn
+        commitHalfPunct = shell.commitHalfPunct
         halfPunctMask = shell.halfPunctMask
         glassTint = shell.glassTint
         candidateVertical = shell.candidateVertical
@@ -311,6 +313,8 @@ public final class SettingsModel: ObservableObject {
     public func setShiftSide(_ side: ShiftTap.Side) { shell.setShiftSide(side) }
     public func setPunctLayout(_ layout: PunctLayout) { shell.applyPunctLayout(layout) }
     public func setHalfPunct(_ on: Bool) { shell.applyHalfPunct(on) }
+
+    public func setCommitHalfPunct(_ on: Bool) { shell.applyCommitHalfPunct(on) }
     /// One checkbox of 自訂半形符號: `bit` is a bit of the 27-bit mask (`0..<27`).
     public func setHalfPunct(bit: Int, _ on: Bool) {
         precondition((0..<27).contains(bit))
